@@ -91,7 +91,7 @@
     <div class="filter-bar">
         <div style="display: flex; align-items: center; gap: 10px;">
             <label>📅 核算账期：</label>
-            <select id="month-selector" onchange="onMonthChange()" style="width: auto; padding: 7px 11px; font-size: 13px; border-radius: 6px; border: 1px solid var(--color-border); outline: none; background: var(--color-bg);">
+            <select id="month-selector" autocomplete="off" onchange="onMonthChange()" style="width: auto; padding: 7px 11px; font-size: 13px; border-radius: 6px; border: 1px solid var(--color-border); outline: none; background: var(--color-bg);">
                 <!-- 动态填充 -->
             </select>
         </div>
@@ -99,7 +99,7 @@
             <label>💰 月度总预算：</label>
             <div style="position: relative; display: flex; align-items: center;">
                 <span style="position: absolute; left: 10px; color: var(--color-text-tertiary); font-size: 13px;">¥</span>
-                <input type="number" id="custom-budget-input" placeholder="2700" step="100" min="0"
+                <input type="number" id="custom-budget-input" placeholder="2700" step="100" min="0" autocomplete="off" disabled
                     style="width: 110px; padding: 7px 10px 7px 24px; font-size: 13px; border: 1px solid var(--color-border); border-radius: 6px; outline: none; background: var(--color-bg);"
                     onkeydown="if(event.key==='Enter') applyBudgetChange();">
             </div>
@@ -258,7 +258,7 @@
 
     <!-- 业务逻辑脚本 -->
     <script src="auth.js"></script>
-    <script src="dashboard.js"></script>
+    <script src="dashboard.js?v=monthly-budget-2"></script>
     <script>
         // 初始化导航状态（管理员才显示日志入口）
         (async () => {

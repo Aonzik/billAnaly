@@ -1415,26 +1415,33 @@ function budgetKey(ym) {
     return `user_monthly_budget:${ym}`;
 }
 
-function getCurrentBudget() {
-    const ym = document.getElementById('month-selector').value;
+function getCurrentBudget(ym = document.getElementById('month-selector').value) {
     const saved = ym ? localStorage.getItem(budgetKey(ym)) : null;
     const defaultBudget = 2700;
     const amount = Number(saved ?? localStorage.getItem('user_monthly_budget') ?? defaultBudget);
     return Number.isFinite(amount) && amount >= 0 ? amount : defaultBudget;
 }
 
-// 初始化预算输入框
+// change 触发时选择器已经是新月份，输入框仍属于上一个账期。
+let budgetMonth = '';
+let initialBudget;
+
 function initBudgetInput() {
     const budgetInput = document.getElementById('custom-budget-input');
-    if (budgetInput) {
-        budgetInput.value = getCurrentBudget();
-    }
+    budgetMonth = document.getElementById('month-selector').value;
+    initialBudget = getCurrentBudget(budgetMonth);
+    budgetInput.value = initialBudget;
+    budgetInput.disabled = !budgetMonth;
 }
 
 // 用户点击“更新预算”或在输入框按回车
 function applyBudgetChange() {
+    onMonthChange(true);
+}
+
+function onMonthChange(explicitSave = false) {
     const ym = document.getElementById('month-selector').value;
-    if (!ym) {
+    if (!ym || !budgetMonth) {
         alert('请先选择核算账期。');
         return;
     }
@@ -1442,17 +1449,15 @@ function applyBudgetChange() {
     const newBudget = parseFloat(budgetInput.value);
 
     if (!Number.isFinite(newBudget) || newBudget < 0) {
+        document.getElementById('month-selector').value = budgetMonth;
         alert("请输入合法的预算金额！");
+        budgetInput.focus();
         return;
     }
 
-    localStorage.setItem(budgetKey(ym), String(newBudget));
-    onMonthChange();
-}
-
-// 刷新后的初始化统一按选中账期重新核算。
-function onMonthChange() {
-    const ym = document.getElementById('month-selector').value;
+    if (explicitSave || newBudget !== initialBudget) {
+        localStorage.setItem(budgetKey(budgetMonth), String(newBudget));
+    }
     localStorage.setItem('selected_year_month', ym);
     initBudgetInput();
     location.reload();
