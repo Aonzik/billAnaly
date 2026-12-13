@@ -98,7 +98,8 @@ function buildCategoryColorMap(allCategories) {
 
 document.addEventListener('DOMContentLoaded', async () => {
     // 按月份隔离的缓存文件：优先读取当前选中的月份（如 expense_data_2026-09.json）
-    const savedYm = localStorage.getItem('selected_year_month');
+    const savedYm = await initMonthSelector();
+    initBudgetInput();
     let dataFile = 'expense_data.json';
     if (savedYm) {
         dataFile = `expense_data_${savedYm}.json`;
@@ -111,7 +112,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             console.warn('月度缓存预刷新失败，尝试直接读取已有文件:', err);
         }
     }
-    fetch(dataFile)
+    fetch(dataFile, { cache: 'no-store' })
         .then(response => {
             if (!response.ok) {
                 throw new Error('无法读取 expense_data.json，请确认文件路径是否正确。');
@@ -1193,11 +1194,8 @@ function jumpToManager(filters = {}) {
 let currentAiRawMarkdown = "";
 
 window.quickFill = function(text) {
-    // 1. 动态获取当前界面输入框里的预算（若无则取本地缓存或兜底 2800）
-    const budgetInput = document.getElementById('custom-budget-input');
-    const budgetVal = (budgetInput && budgetInput.value.trim()) 
-                      ? budgetInput.value.trim() 
-                      : (localStorage.getItem('user_monthly_budget') || '2300');
+    // 1. 优先使用输入框里的预算，留空时使用该账期已保存的金额
+    const budgetVal = document.getElementById('custom-budget-input')?.value.trim() || String(getCurrentBudget());
 
     // 2. 顺便获取当前选中的核算账期（如 2026-09）
     const monthSelector = document.getElementById('month-selector');
@@ -1295,25 +1293,24 @@ async function submitAiQuery() {
 
 // 初始化加载月份列表
 async function initMonthSelector() {
-    const res = await fetch('/api/months');
-    const months = await res.json();
     const selector = document.getElementById('month-selector');
-    
-    const savedYm = localStorage.getItem('selected_year_month') || (months.length > 0 ? months[0] : '2026-09');
-    if (months.length > 0) {
-        selector.innerHTML = months.map(m => `<option value="${m}" ${m === savedYm ? 'selected' : ''}>${m}</option>`).join('');
-    } else {
-        selector.innerHTML = `<option value="2026-09">2026-09</option>`;
+    const savedYm = localStorage.getItem('selected_year_month');
+    let months;
+    try {
+        const res = await fetch('/api/months');
+        if (!res.ok) throw new Error(res.statusText);
+        months = await res.json();
+    } catch (error) {
+        console.warn('账期加载失败，沿用上次选择', error);
+        months = savedYm ? [savedYm] : [];
     }
-}
-
-// 切换月份触发重新计算并刷新图表
-async function changeMonth(selectedYm) {
-    localStorage.setItem('selected_year_month', selectedYm);
-    const [y, m] = selectedYm.split('-');
-    await fetch(`/api/refresh_analysis?year=${encodeURIComponent(y)}&month=${encodeURIComponent(m)}&monthly_budget=${getCurrentBudget()}`, { method: 'POST' });
-    // 重新拉取按月份隔离的缓存文件渲染 ECharts
-    location.reload();
+    const ym = months.includes(savedYm) ? savedYm : months[0];
+    selector.replaceChildren(...months.map(m => new Option(m, m)));
+    if (ym) {
+        selector.value = ym;
+        localStorage.setItem('selected_year_month', ym);
+    }
+    return ym;
 }
 
 // =========================================================================
@@ -1413,10 +1410,17 @@ function exportAiAdvice() {
 // 自定义月度预算逻辑与联动刷新
 // =========================================================================
 
-// 获取当前生效的预算（优先从 localStorage 读取，兜底 2800）
+// 未单独设置的账期沿用升级前的全局预算。
+function budgetKey(ym) {
+    return `user_monthly_budget:${ym}`;
+}
+
 function getCurrentBudget() {
-    const saved = localStorage.getItem('user_monthly_budget');
-    return saved ? parseFloat(saved) : 2300;
+    const ym = document.getElementById('month-selector').value;
+    const saved = ym ? localStorage.getItem(budgetKey(ym)) : null;
+    const defaultBudget = 2700;
+    const amount = Number(saved ?? localStorage.getItem('user_monthly_budget') ?? defaultBudget);
+    return Number.isFinite(amount) && amount >= 0 ? amount : defaultBudget;
 }
 
 // 初始化预算输入框
@@ -1428,57 +1432,31 @@ function initBudgetInput() {
 }
 
 // 用户点击“更新预算”或在输入框按回车
-async function applyBudgetChange() {
+function applyBudgetChange() {
+    const ym = document.getElementById('month-selector').value;
+    if (!ym) {
+        alert('请先选择核算账期。');
+        return;
+    }
     const budgetInput = document.getElementById('custom-budget-input');
     const newBudget = parseFloat(budgetInput.value);
 
-    if (isNaN(newBudget) || newBudget < 0) {
+    if (!Number.isFinite(newBudget) || newBudget < 0) {
         alert("请输入合法的预算金额！");
         return;
     }
 
-    // 1. 持久化存入浏览器的本地存储
-    localStorage.setItem('user_monthly_budget', newBudget);
-
-    // 2. 触发重新计算与页面刷新
-    await refreshWithCurrentParams();
+    localStorage.setItem(budgetKey(ym), String(newBudget));
+    onMonthChange();
 }
 
-// 切换月份触发
-async function onMonthChange() {
-    await refreshWithCurrentParams();
-}
-
-// 统一根据当前的月份与预算触发分析刷新
-async function refreshWithCurrentParams() {
-    const monthSelector = document.getElementById('month-selector');
-    const ym = monthSelector ? monthSelector.value : '';
-    const budget = getCurrentBudget();
-    if (ym) {
-        localStorage.setItem('selected_year_month', ym);
-    }
-
-    const params = new URLSearchParams();
-    if (ym) {
-        const [y, m] = ym.split('-');
-        params.append('year', y);
-        params.append('month', m);
-    }
-    params.append('monthly_budget', budget);
-
-    await fetch(`/api/refresh_analysis?${params.toString()}`, { method: 'POST' });
-
-    // 重新拉取并渲染 ECharts 图表（若有该函数则调用，没有则刷新页面）
+// 刷新后的初始化统一按选中账期重新核算。
+function onMonthChange() {
+    const ym = document.getElementById('month-selector').value;
+    localStorage.setItem('selected_year_month', ym);
+    initBudgetInput();
     location.reload();
 }
-
-// 在页面 DOM 加载完成后执行初始化
-document.addEventListener('DOMContentLoaded', () => {
-    initBudgetInput();
-    if (typeof initMonthSelector === 'function') {
-        initMonthSelector();
-    }
-});
 
 // 监听全局主题切换事件，无刷新重新渲染图表适配深色/浅色
 window.addEventListener('themechange', () => {

@@ -15,6 +15,8 @@ import numpy as np
 
 import logger as oplog
 
+DEFAULT_MONTHLY_BUDGET = 2700
+
 # 设置 Matplotlib 中文字体支持
 plt.rcParams["font.sans-serif"] = ["SimHei", "Microsoft YaHei", "Arial Unicode MS"]
 plt.rcParams["axes.unicode_minus"] = False
@@ -238,7 +240,7 @@ def generate_wordcloud_data(db_path: str = "bills.db", top_n: int = 80, year=Non
 # =========================================================================
 # 1. 核心计算层（直接消费从 bills.db 查询出的条目列表）
 # =========================================================================
-def process_expense_data(rows, monthly_budget=2300, current_day=None, year=None, month=None):
+def process_expense_data(rows, monthly_budget=DEFAULT_MONTHLY_BUDGET, current_day=None, year=None, month=None):
     """
     清洗并计算账单数据。rows 为从 bills.db 查询出的条目列表（list[dict]）。
     year / month 用于跨年份准确计算当月天数；缺省时自动从首条记录日期解析。
@@ -773,7 +775,7 @@ def export_to_json(data, output_json_path="expense_data.json"):
 # 暴露给 server.py 调用的统一入口
 def run_analysis_from_db(
     db_path="bills.db",
-    monthly_budget=2800,
+    monthly_budget=DEFAULT_MONTHLY_BUDGET,
     json_path=None,
     current_day=None,
     year=None,
@@ -834,7 +836,7 @@ def analyze_expenses(
     db_path="bills.db",
     year=None,
     month=None,
-    monthly_budget=2800,
+    monthly_budget=DEFAULT_MONTHLY_BUDGET,
     current_day=None,
     mode="all",
     json_path="expense_data.json",
@@ -878,7 +880,7 @@ if __name__ == "__main__":
         db_path=db_file,
         year=target_year,
         month=target_month,
-        monthly_budget=2800,
+        monthly_budget=DEFAULT_MONTHLY_BUDGET,
         mode="all",
         json_path=target_json_path,
     )

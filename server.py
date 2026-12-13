@@ -125,7 +125,7 @@ async def lifespan(app: FastAPI):
     try:
         analyze.run_analysis_from_db(
             db_path=DB_PATH,
-            monthly_budget=2300.0,
+            monthly_budget=analyze.DEFAULT_MONTHLY_BUDGET,
             json_path=JSON_OUTPUT
         )
         print(">>> [System Init] 初始账单聚合缓存同步完成。")
@@ -279,7 +279,7 @@ def trigger_refresh(
     year: Optional[int] = Query(None),
     month: Optional[int] = Query(None),
     year_month: Optional[str] = Query(None),
-    monthly_budget: Optional[float] = Query(2300.0),
+    monthly_budget: Optional[float] = Query(analyze.DEFAULT_MONTHLY_BUDGET),
     _user: dict = Depends(require_read),
 ):
     # 兼容旧调用方的 year_month 参数（如 "2026-09"），拆分为年份与月份
