@@ -76,6 +76,40 @@
             color: var(--color-text-secondary);
             margin-bottom: 5px;
         }
+        .product-row { position: relative; }
+        .product-row .form-item { min-width: 0; }
+        #name-suggestions {
+            position: absolute;
+            inset: calc(100% + 5px) 0 auto;
+            z-index: 20;
+            max-height: min(285px, 40vh);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow-lg);
+        }
+        #name-suggestions [role="option"] {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 3px 12px;
+            padding: 10px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--color-text-primary);
+        }
+        #name-suggestions [role="option"] + [role="option"] { border-top: 1px solid var(--color-border-soft); }
+        #name-suggestions [role="option"]:hover,
+        #name-suggestions [aria-selected="true"] { background: var(--color-primary-bg); }
+        #name-suggestions strong, #name-suggestions small { overflow-wrap: anywhere; }
+        #name-suggestions small { grid-column: 1; color: var(--color-text-secondary); font-size: 12px; }
+        #name-suggestions span {
+            grid-area: 1 / 2 / 3 / 3;
+            align-self: center;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
         .input-money-wrap {
             position: relative;
             display: flex;
@@ -449,7 +483,7 @@
                 <!-- Group 2: 账目核心 -->
                 <div class="entry-group">
                     <span class="group-title">🏷️ 消费明细与金额</span>
-                    <div class="field-row">
+                    <div class="field-row product-row">
                         <div class="form-item">
                             <label for="category">消费分类</label>
                             <input type="text" id="category" placeholder="如 饮食 / 交通 / 居住" required list="category-datalist">
@@ -468,8 +502,11 @@
                         </div>
                         <div class="form-item">
                             <label for="name">品名 / 项目</label>
-                            <input type="text" id="name" placeholder="如 鲜肉饭团 + 冰美式" required>
+                            <input type="text" id="name" placeholder="输入品名查找历史记录" required
+                                autocomplete="off" role="combobox" aria-autocomplete="list"
+                                aria-expanded="false" aria-controls="name-suggestions">
                         </div>
+                        <div id="name-suggestions" role="listbox" aria-label="历史账单候选" hidden></div>
                     </div>
                     <div class="form-item">
                         <label for="amount">实际金额 (元)</label>
@@ -676,6 +713,7 @@
 <button class="fab-voice" onclick="triggerVoiceAssistant()" title="AI 语音/口语智能记账">🎤</button>
 
 <script src="auth.js"></script>
+<script src="expense-suggestions.js"></script>
 <script src="manager.js"></script>
 <script>
     // 导航管理权限状态检查

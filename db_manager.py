@@ -99,6 +99,28 @@ class ExpenseUpdateItem(BaseModel):
     备注: Optional[str] = None
 
 
+@db_router.get("/expense-suggestions")
+def expense_suggestions(q: str):
+    """按品名查找历史录入组合，仅返回表单需要的四个字段。"""
+    keyword = q.strip()
+    if not keyword:
+        return []
+    conn = get_db()
+    try:
+        rows = conn.execute("""
+            SELECT 品名, 分类, COALESCE(目标账户, '') AS 目标账户, 实际金额
+            FROM expenses
+            WHERE instr(lower(品名), lower(:q)) > 0
+            GROUP BY 品名, 分类, COALESCE(目标账户, ''), 实际金额
+            ORDER BY (instr(lower(品名), lower(:q)) = 1) DESC,
+                     count(*) DESC, max(日期) DESC, max(id) DESC
+            LIMIT 8
+        """, {"q": keyword})
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
+
+
 @db_router.get("/expenses")
 def list_expenses(
     start_date: Optional[str] = None,
