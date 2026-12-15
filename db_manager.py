@@ -12,6 +12,7 @@ import pandas as pd
 from pydantic import BaseModel
 
 import logger as oplog
+import expense_service
 from auth import require_write
 
 db_router = APIRouter(prefix="/api/db", tags=["Database GUI API"])
@@ -218,26 +219,8 @@ def add_expense(item: ExpenseItem, user: dict = Depends(require_write)):
     """新增账单：需要「可写」权限，只读账号将被拒绝"""
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO expenses (日期, 时间, 交易类型, 分类, 品名, 实际金额, 支付账户, 目标账户, 结算状态, 备注)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """,
-        (
-            item.日期,
-            item.时间,
-            item.交易类型,
-            item.分类,
-            item.品名,
-            item.实际金额,
-            item.支付账户,
-            item.目标账户,
-            item.结算状态,
-            item.备注,
-        ),
-    )
+    new_id = expense_service.save(cursor, item.model_dump())
     conn.commit()
-    new_id = cursor.lastrowid
     conn.close()
 
     # ---- 操作日志：新增账单条目 ----
@@ -261,22 +244,13 @@ def update_expense(item_id: int, item: ExpenseUpdateItem, user: dict = Depends(r
         "SELECT * FROM expenses WHERE id = ?", (item_id,)
     ).fetchone()
 
-    fields = []
-    values = []
-    for k, v in item.model_dump(exclude_unset=True).items():
-        if v is not None:
-            fields.append(f"{k} = ?")
-            values.append(v)
-
-    if not fields:
+    values = item.model_dump(exclude_unset=True, exclude_none=True)
+    if not values:
         conn.close()
         oplog.log_db("UPDATE", TABLE, f"修改账单 id={item_id}：未提交任何变更", row_id=item_id)
         return {"status": "no_changes"}
 
-    values.append(item_id)
-    sql = f"UPDATE expenses SET {', '.join(fields)} WHERE id = ?"
-    cursor.execute(sql, values)
-    affected = cursor.rowcount
+    affected = expense_service.save(cursor, values, item_id)
     conn.commit()
     conn.close()
 

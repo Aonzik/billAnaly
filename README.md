@@ -1,7 +1,9 @@
 # BillAnaly - 智能个人财务分析与记账系统
 
+[智能助手接入指南（Meta Muse、自定义连接器与 REST API）](docs/AI_INTEGRATION.md)
+
 [![Python Version](https://img.shields.io/badge/Python-3.12.6-blue.svg)](https://www.python.org/downloads/release/python-3126/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688.svg)](https://fastapi.tiangolo.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![SQLite](https://img.shields.io/badge/Database-SQLite3-003B57.svg)](https://www.sqlite.org/)
 [![AI Model](https://img.shields.io/badge/LLM-DeepSeek--Flash-4D6BFE.svg)](https://www.deepseek.com/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)

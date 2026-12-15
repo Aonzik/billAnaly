@@ -124,6 +124,40 @@
         <div class="msg" id="msg-password"></div>
     </div>
 
+    <div class="card" id="connectors" hidden>
+        <h2>智能助手接入</h2>
+        <p class="desc">为每个助手单独授权。读取权限覆盖整个共享账本。请通过 HTTPS 接入，密钥仅在创建时显示一次。</p>
+        <div class="actions" style="flex-wrap:wrap">
+            <button class="btn-ghost btn-sm" id="copy-api">复制 API 地址</button>
+            <button class="btn-ghost btn-sm" id="copy-doc">复制 OpenAPI 地址</button>
+            <button class="btn-ghost btn-sm" id="copy-muse">复制 Muse 接入提示词</button>
+        </div>
+        <form id="key-form" style="margin-top:16px">
+            <div class="grid">
+                <div class="form-group"><label for="key-name">助手名称</label>
+                    <input id="key-name" type="text" maxlength="50" required value="Muse AI"></div>
+                <div class="form-group"><label for="key-days">有效期（1–365 天）</label>
+                    <input id="key-days" type="number" min="1" max="365" required value="90"></div>
+            </div>
+            <div class="actions" style="flex-wrap:wrap;font-size:13px">
+                <label><input type="checkbox" name="scope" value="expenses:read" checked> 读取</label>
+                <label><input type="checkbox" name="scope" value="stats:read" checked> 统计</label>
+                <label><input type="checkbox" name="scope" value="expenses:create" disabled> 新增</label>
+                <label><input type="checkbox" name="scope" value="expenses:update" disabled> 修改</label>
+                <button class="btn-primary" id="key-create">创建密钥</button>
+            </div>
+        </form>
+        <div id="key-once" hidden>
+            <p>请立即保存密钥，勿粘贴到聊天消息中。</p>
+            <div class="form-group"><input type="text" aria-label="新密钥" id="key-value" readonly autocomplete="off"></div>
+            <button class="btn-ghost btn-sm" id="copy-key">复制密钥</button>
+            <button class="btn-ghost btn-sm" id="close-key">已保存，隐藏</button>
+        </div>
+        <p id="key-feedback" role="status" style="font-size:13px"></p>
+        <div id="key-list"></div>
+    </div>
+    <script src="api-keys.js"></script>
+
     <!-- 管理员：账号管理 -->
     <div class="card" id="admin-card" style="display:none;">
         <h2>🛡️ 账号管理<span style="font-size:11px; font-weight:400; color:#94A3B8; margin-left:8px;">仅管理员可见</span></h2>
@@ -205,6 +239,7 @@
         if (handleUnauthorized(res)) return;
         if (!res.ok) return;
         currentUser = await res.json();
+        window.setupConnectors(currentUser);
 
         document.getElementById('current-username').textContent = currentUser.username;
         document.getElementById('new-username').value = currentUser.username;

@@ -12,6 +12,10 @@ from fastapi.responses import RedirectResponse, JSONResponse
 
 # 引入项目核心模块
 import analyze
+import api_key_auth
+import expense_service
+from external_api import api
+from starlette.concurrency import run_in_threadpool
 import logger as oplog
 from db_manager import DB_PATH, db_router
 from ai_assistant import ai_router
@@ -91,6 +95,7 @@ def ensure_db_initialized():
         )
     """)
 
+    expense_service.migrate(cursor)
     # 创建核心查询索引，加速范围和分类查询
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(日期)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(分类)")
@@ -120,6 +125,7 @@ async def lifespan(app: FastAPI):
 
     # 2. 初始化账号库（首次部署自动植入管理员 admin / 123456）
     init_auth_db()
+    api_key_auth.initialize()
 
     # 3. 尝试执行一次初始分析生成中间态 JSON（空数据时会自动容错）
     try:
@@ -185,6 +191,13 @@ async def operation_logger(request: Request, call_next):
 
         elapsed = (time.perf_counter() - started) * 1000
         status = response.status_code
+        if hasattr(request.state, "connector"):
+            kid, owner = request.state.connector
+            account = f"{owner}/API#{kid}"
+            try:
+                await run_in_threadpool(api_key_auth.record_call, kid, f"{request.method} {path}", status)
+            except sqlite3.Error:
+                oplog.log("连接器调用历史写入失败", op=account, op_type="ERROR")
 
         # 静态页面/资源只记录到「页面访问」粒度，接口请求记录得完整一些
         if path.startswith("/api/"):
@@ -204,7 +217,7 @@ async def operation_logger(request: Request, call_next):
             result="success" if status < 400 else ("denied" if status in (401, 403) else "failed"),
             status_code=status,
             elapsed_ms=round(elapsed, 2),
-            detail=_summarize_query(request),
+            detail="" if path.startswith("/api/v1/") else _summarize_query(request),
             user_agent=(request.headers.get("user-agent", "") or "")[:120] or None,
         )
     except Exception as e:
@@ -212,7 +225,7 @@ async def operation_logger(request: Request, call_next):
         oplog.log(
             f"请求处理异常：{request.method} {path} -> {type(e).__name__}: {e}",
             op=account, op_type="ERROR", result="exception",
-            status_code=500, elapsed_ms=round(elapsed, 2), detail=_summarize_query(request),
+            status_code=500, elapsed_ms=round(elapsed, 2), detail="" if path.startswith("/api/v1/") else _summarize_query(request),
         )
         raise
     finally:
@@ -231,6 +244,16 @@ async def auth_gate(request, call_next):
     # 放行登录页、站点图标与登录接口，以及浏览器的 OPTIONS 预检
     if request.method == "OPTIONS" or path in PUBLIC_PATHS:
         return await call_next(request)
+
+    # 独立子应用使用 Bearer 鉴权，网页会话不授予其数据访问权。
+    if path.startswith("/api/v1/"):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    if path.startswith("/api/auth/keys"):
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"detail": "仅允许本站管理密钥"}, status_code=403)
 
     # 根路径：已登录进看板，未登录去登录页
     if path == "/":
@@ -253,6 +276,8 @@ async def auth_gate(request, call_next):
 
 
 # 挂载路由模块（除登录相关接口外，一律要求已登录）
+app.mount("/api/v1", api)
+app.include_router(api_key_auth.keys)
 app.include_router(auth_router)
 # 数据查询类接口统一要求「可读」权限（写接口在 db_manager 内单独要求「可写」）
 app.include_router(db_router, dependencies=[Depends(require_read)])

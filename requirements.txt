@@ -3,8 +3,8 @@ numpy
 pandas
 openpyxl
 matplotlib
-fastapi
-pydantic
+fastapi>=0.115
+pydantic>=2
 uvicorn
 openai
 jieba
